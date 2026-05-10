@@ -48,9 +48,14 @@
       <template #header>
         <div class="card-header">
           <span>血缘关系列表</span>
-          <el-button type="primary" size="small" @click="showDialog = true">
-            ➕ 新建血缘关系
-          </el-button>
+          <div class="card-header-actions">
+            <el-button size="small" @click="showAllChangeLogsDialog = true">
+              📋 变更历史
+            </el-button>
+            <el-button type="primary" size="small" @click="showDialog = true">
+              ➕ 新建血缘关系
+            </el-button>
+          </div>
         </div>
       </template>
       
@@ -74,8 +79,9 @@
         <el-table-column prop="transformRule" label="转换规则" min-width="200" show-overflow-tooltip />
         <el-table-column prop="description" label="描述" min-width="150" show-overflow-tooltip />
         <el-table-column prop="createTime" label="创建时间" width="180" />
-        <el-table-column label="操作" width="100" fixed="right">
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="handleViewChangeLogs(row.id, row)">历史</el-button>
             <el-button link type="danger" size="small" @click="handleDelete(row.id)">删除</el-button>
           </template>
         </el-table-column>
@@ -128,18 +134,72 @@
         <el-button type="primary" @click="handleSave">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 血缘变更历史对话框（单条血缘） -->
+    <el-dialog v-model="showChangeLogDialog" title="变更历史记录" width="800px">
+      <div v-if="currentLineageInfo" class="lineage-info-header">
+        <el-descriptions :column="2" border size="small">
+          <el-descriptions-item label="源表">{{ currentLineageInfo.sourceTableName }}</el-descriptions-item>
+          <el-descriptions-item label="目标表">{{ currentLineageInfo.targetTableName }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
+      <el-table :data="changeLogList" v-loading="changeLogLoading" style="margin-top: 16px;">
+        <el-table-column prop="operationType" label="操作类型" width="120">
+          <template #default="{ row }">
+            <el-tag :type="row.operationType === 'CREATE' ? 'success' : 'danger'" size="small">
+              {{ row.operationType === 'CREATE' ? '创建' : '删除' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sourceTableName" label="源表" min-width="130" />
+        <el-table-column prop="targetTableName" label="目标表" min-width="130" />
+        <el-table-column prop="lineageType" label="血缘类型" width="100">
+          <template #default="{ row }">
+            <el-tag size="small">{{ row.lineageType }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="transformRule" label="转换规则" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="operatorName" label="操作人" width="100" />
+        <el-table-column prop="operationTime" label="操作时间" width="180" />
+      </el-table>
+      <el-empty v-if="!changeLogLoading && changeLogList.length === 0" description="暂无变更记录" />
+    </el-dialog>
+
+    <!-- 全部变更历史对话框 -->
+    <el-dialog v-model="showAllChangeLogsDialog" title="全部变更历史记录" width="900px">
+      <el-table :data="allChangeLogList" v-loading="allChangeLogLoading">
+        <el-table-column prop="operationType" label="操作类型" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.operationType === 'CREATE' ? 'success' : 'danger'" size="small">
+              {{ row.operationType === 'CREATE' ? '创建' : '删除' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sourceTableName" label="源表" min-width="130" />
+        <el-table-column prop="targetTableName" label="目标表" min-width="130" />
+        <el-table-column prop="lineageType" label="血缘类型" width="100">
+          <template #default="{ row }">
+            <el-tag size="small">{{ row.lineageType }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="transformRule" label="转换规则" min-width="150" show-overflow-tooltip />
+        <el-table-column prop="operatorName" label="操作人" width="100" />
+        <el-table-column prop="operationTime" label="操作时间" width="180" />
+      </el-table>
+      <el-empty v-if="!allChangeLogLoading && allChangeLogList.length === 0" description="暂无变更记录" />
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import VChart from 'vue-echarts'
 import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { GraphChart } from 'echarts/charts'
 import { TitleComponent, TooltipComponent, LegendComponent } from 'echarts/components'
-import { getAllLineages, createLineage, deleteLineage, searchLineage, getAllTables } from '@/api'
+import { getAllLineages, createLineage, deleteLineage, searchLineage, getAllTables, getLineageChangeLogs, getAllChangeLogs } from '@/api'
 
 use([CanvasRenderer, GraphChart, TitleComponent, TooltipComponent, LegendComponent])
 
@@ -148,6 +208,15 @@ const searching = ref(false)
 const showDialog = ref(false)
 const searchText = ref('')
 const chartRef = ref()
+
+const showChangeLogDialog = ref(false)
+const changeLogLoading = ref(false)
+const changeLogList = ref([])
+const currentLineageInfo = ref(null)
+
+const showAllChangeLogsDialog = ref(false)
+const allChangeLogLoading = ref(false)
+const allChangeLogList = ref([])
 
 const graphData = ref({
   nodes: [],
@@ -299,9 +368,44 @@ const handleDelete = (id) => {
   })
 }
 
+const handleViewChangeLogs = async (lineageId, row) => {
+  currentLineageInfo.value = {
+    sourceTableName: getTableName(row.sourceTableId),
+    targetTableName: getTableName(row.targetTableId)
+  }
+  showChangeLogDialog.value = true
+  changeLogLoading.value = true
+  try {
+    changeLogList.value = await getLineageChangeLogs(lineageId)
+  } catch (error) {
+    console.error('加载变更历史失败:', error)
+    changeLogList.value = []
+  } finally {
+    changeLogLoading.value = false
+  }
+}
+
+const loadAllChangeLogs = async () => {
+  allChangeLogLoading.value = true
+  try {
+    allChangeLogList.value = await getAllChangeLogs()
+  } catch (error) {
+    console.error('加载全部变更历史失败:', error)
+    allChangeLogList.value = []
+  } finally {
+    allChangeLogLoading.value = false
+  }
+}
+
 onMounted(() => {
   loadLineages()
   loadTables()
+})
+
+watch(showAllChangeLogsDialog, (val) => {
+  if (val) {
+    loadAllChangeLogs()
+  }
 })
 </script>
 
@@ -380,5 +484,14 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.card-header-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.lineage-info-header {
+  margin-bottom: 8px;
 }
 </style>
