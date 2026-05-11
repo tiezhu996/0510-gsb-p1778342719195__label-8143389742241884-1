@@ -53,6 +53,23 @@ INSERT INTO data_lineage (source_table_id, target_table_id, source_column_id, ta
 (7, 8, NULL, NULL, 'TABLE', '清洗转换', 'ODS用户表到DWD用户表', NOW(), 1),
 (3, 6, NULL, NULL, 'TABLE', 'JOIN关联', '商品表关联到订单事实表', NOW(), 1);
 
+-- 创建血缘变更历史表
+CREATE TABLE IF NOT EXISTS lineage_history (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    lineage_id BIGINT NOT NULL COMMENT '血缘关系ID',
+    operation_type VARCHAR(20) NOT NULL COMMENT '操作类型: CREATE, DELETE',
+    source_table_id BIGINT NOT NULL COMMENT '源表ID',
+    target_table_id BIGINT NOT NULL COMMENT '目标表ID',
+    lineage_type VARCHAR(50) COMMENT '血缘类型: TABLE, COLUMN',
+    transform_rule VARCHAR(1000) COMMENT '转换规则',
+    description VARCHAR(500) COMMENT '描述',
+    operator_id BIGINT NOT NULL COMMENT '操作人ID',
+    operator_name VARCHAR(50) COMMENT '操作人姓名',
+    operate_time DATETIME DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
+    INDEX idx_lineage_id (lineage_id),
+    INDEX idx_operate_time (operate_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='血缘变更历史表';
+
 -- 查询验证
 SELECT '数据初始化完成' AS status;
 SELECT COUNT(*) AS user_count FROM sys_user;
