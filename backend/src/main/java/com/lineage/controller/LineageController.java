@@ -3,6 +3,7 @@ package com.lineage.controller;
 import com.lineage.dto.LineageGraphDTO;
 import com.lineage.dto.Result;
 import com.lineage.entity.DataLineage;
+import com.lineage.entity.LineageHistory;
 import com.lineage.service.LineageService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -41,9 +42,25 @@ public class LineageController {
 
     @ApiOperation("删除血缘关系")
     @DeleteMapping("/{id}")
-    public Result<Void> deleteLineage(@PathVariable Long id) {
-        lineageService.deleteLineage(id);
+    public Result<Void> deleteLineage(@PathVariable Long id,
+            HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        lineageService.deleteLineage(id, userId);
         return Result.success();
+    }
+
+    @ApiOperation("获取血缘关系变更历史")
+    @GetMapping("/{id}/history")
+    public Result<List<LineageHistory>> getLineageHistory(@PathVariable Long id) {
+        List<LineageHistory> history = lineageService.getLineageHistory(id);
+        return Result.success(history);
+    }
+
+    @ApiOperation("获取所有血缘关系变更历史")
+    @GetMapping("/history/all")
+    public Result<List<LineageHistory>> getAllLineageHistory() {
+        List<LineageHistory> history = lineageService.getAllLineageHistory();
+        return Result.success(history);
     }
 
     @ApiOperation("获取血缘图谱")

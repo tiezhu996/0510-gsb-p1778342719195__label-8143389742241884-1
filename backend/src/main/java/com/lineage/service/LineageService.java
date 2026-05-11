@@ -3,10 +3,7 @@ package com.lineage.service;
 import com.lineage.dto.LineageGraphDTO;
 import com.lineage.dto.LineageGraphDTO.GraphEdge;
 import com.lineage.dto.LineageGraphDTO.GraphNode;
-import com.lineage.entity.DataColumn;
-import com.lineage.entity.DataLineage;
-import com.lineage.entity.DataSource;
-import com.lineage.entity.DataTable;
+import com.lineage.entity.*;
 import com.lineage.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +34,12 @@ public class LineageService {
     @Autowired
     private DataSourceRepository sourceRepository;
 
+    @Autowired
+    private LineageHistoryRepository historyRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
     /**
      * 获取所有血缘关系
      */
@@ -53,15 +56,26 @@ public class LineageService {
     public DataLineage createLineage(DataLineage lineage, Long userId) {
         logger.info("创建血缘关系");
         lineage.setCreateBy(userId);
-        return lineageRepository.save(lineage);
+        DataLineage created = lineageRepository.save(lineage);
+
+        // 记录创建历史
+        recordHistory(created, "CREATE", userId);
+
+        return created;
     }
 
     /**
      * 删除血缘关系
      */
     @Transactional
-    public void deleteLineage(Long id) {
+    public void deleteLineage(Long id, Long userId) {
         logger.info("删除血缘关系: {}", id);
+
+        // 先查询数据，记录删除历史
+        lineageRepository.findById(id).ifPresent(lineage -> {
+            recordHistory(lineage, "DELETE", userId);
+        });
+
         lineageRepository.deleteById(id);
     }
 
@@ -142,5 +156,45 @@ public class LineageService {
 
         // 返回第一个匹配表的血缘图谱
         return getLineageGraph(tables.get(0).getId());
+    }
+
+    /**
+     * 获取血缘关系的变更历史
+     */
+    @Transactional(readOnly = true)
+    public List<LineageHistory> getLineageHistory(Long lineageId) {
+        logger.info("获取血缘关系{}的变更历史", lineageId);
+        return historyRepository.findByLineageIdOrderByOperateTimeDesc(lineageId);
+    }
+
+    /**
+     * 获取所有血缘关系的变更历史
+     */
+    @Transactional(readOnly = true)
+    public List<LineageHistory> getAllLineageHistory() {
+        logger.info("获取所有血缘关系变更历史");
+        return historyRepository.findAllByOrderByOperateTimeDesc();
+    }
+
+    /**
+     * 记录变更历史
+     */
+    private void recordHistory(DataLineage lineage, String operationType, Long userId) {
+        LineageHistory history = new LineageHistory();
+        history.setLineageId(lineage.getId());
+        history.setOperationType(operationType);
+        history.setSourceTableId(lineage.getSourceTableId());
+        history.setTargetTableId(lineage.getTargetTableId());
+        history.setLineageType(lineage.getLineageType());
+        history.setTransformRule(lineage.getTransformRule());
+        history.setDescription(lineage.getDescription());
+        history.setOperatorId(userId);
+
+        // 查询操作人姓名
+        userRepository.findById(userId).ifPresent(user -> {
+            history.setOperatorName(user.getRealName() != null ? user.getRealName() : user.getUsername());
+        });
+
+        historyRepository.save(history);
     }
 }

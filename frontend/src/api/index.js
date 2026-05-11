@@ -229,3 +229,23 @@ export function searchLineage(tableName) {
         params: { tableName }
     })
 }
+
+/**
+ * 获取血缘关系变更历史
+ */
+export function getLineageHistory(id) {
+    return request({
+        url: `/lineage/${id}/history`,
+        method: 'get'
+    })
+}
+
+/**
+ * 获取所有血缘关系变更历史
+ */
+export function getAllLineageHistory() {
+    return request({
+        url: '/lineage/history/all',
+        method: 'get'
+    })
+}
