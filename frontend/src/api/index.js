@@ -229,3 +229,33 @@ export function searchLineage(tableName) {
         params: { tableName }
     })
 }
+
+/**
+ * 获取血缘关系历史记录
+ */
+export function getLineageHistory(lineageId) {
+    return request({
+        url: `/lineage/${lineageId}/history`,
+        method: 'get'
+    })
+}
+
+/**
+ * 获取表相关历史记录
+ */
+export function getTableHistory(tableId) {
+    return request({
+        url: `/lineage/table/${tableId}/history`,
+        method: 'get'
+    })
+}
+
+/**
+ * 获取所有历史记录
+ */
+export function getAllHistory() {
+    return request({
+        url: '/lineage/history',
+        method: 'get'
+    })
+}

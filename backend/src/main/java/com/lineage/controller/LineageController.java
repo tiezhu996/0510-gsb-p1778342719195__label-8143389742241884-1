@@ -3,6 +3,7 @@ package com.lineage.controller;
 import com.lineage.dto.LineageGraphDTO;
 import com.lineage.dto.Result;
 import com.lineage.entity.DataLineage;
+import com.lineage.entity.LineageHistory;
 import com.lineage.service.LineageService;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
@@ -41,9 +42,31 @@ public class LineageController {
 
     @ApiOperation("删除血缘关系")
     @DeleteMapping("/{id}")
-    public Result<Void> deleteLineage(@PathVariable Long id) {
-        lineageService.deleteLineage(id);
+    public Result<Void> deleteLineage(@PathVariable Long id, HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        lineageService.deleteLineage(id, userId);
         return Result.success();
+    }
+
+    @ApiOperation("获取血缘关系历史记录")
+    @GetMapping("/{id}/history")
+    public Result<List<LineageHistory>> getLineageHistory(@PathVariable Long id) {
+        List<LineageHistory> list = lineageService.getLineageHistory(id);
+        return Result.success(list);
+    }
+
+    @ApiOperation("获取表相关历史记录")
+    @GetMapping("/table/{tableId}/history")
+    public Result<List<LineageHistory>> getTableHistory(@PathVariable Long tableId) {
+        List<LineageHistory> list = lineageService.getTableHistory(tableId);
+        return Result.success(list);
+    }
+
+    @ApiOperation("获取所有历史记录")
+    @GetMapping("/history")
+    public Result<List<LineageHistory>> getAllHistory() {
+        List<LineageHistory> list = lineageService.getAllHistory();
+        return Result.success(list);
     }
 
     @ApiOperation("获取血缘图谱")

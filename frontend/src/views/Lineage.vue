@@ -3,6 +3,9 @@
     <div class="page-header">
       <h2 class="page-title">血缘可视化</h2>
       <div class="header-actions">
+        <el-button @click="handleViewAllHistory" style="margin-right: 12px">
+          📜 变更历史
+        </el-button>
         <el-input 
           v-model="searchText" 
           placeholder="🔍 输入表名搜索血缘关系" 
@@ -74,13 +77,49 @@
         <el-table-column prop="transformRule" label="转换规则" min-width="200" show-overflow-tooltip />
         <el-table-column prop="description" label="描述" min-width="150" show-overflow-tooltip />
         <el-table-column prop="createTime" label="创建时间" width="180" />
-        <el-table-column label="操作" width="100" fixed="right">
+        <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" size="small" @click="handleViewHistory(row)">历史</el-button>
             <el-button link type="danger" size="small" @click="handleDelete(row.id)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
     </el-card>
+    
+    <!-- 历史记录对话框 -->
+    <el-dialog v-model="showHistoryDialog" :title="historyDialogTitle" width="900px">
+      <div class="history-filter">
+        <el-select v-model="filterOperationType" placeholder="操作类型" style="width: 140px; margin-right: 12px" clearable>
+          <el-option label="全部" value="" />
+          <el-option label="创建" value="CREATE" />
+          <el-option label="删除" value="DELETE" />
+        </el-select>
+        <el-input 
+          v-model="filterTableKeyword" 
+          placeholder="🔍 搜索表名" 
+          style="width: 250px"
+          clearable
+        />
+      </div>
+      <el-table :data="filteredHistoryList" v-loading="historyLoading" style="margin-top: 16px;">
+        <el-table-column label="操作类型" width="100">
+          <template #default="{ row }">
+            <el-tag :type="row.operationType === 'CREATE' ? 'success' : 'danger'">
+              {{ row.operationType === 'CREATE' ? '创建' : '删除' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="sourceTableName" label="源表" min-width="150" />
+        <el-table-column prop="targetTableName" label="目标表" min-width="150" />
+        <el-table-column prop="lineageType" label="类型" width="100" />
+        <el-table-column prop="operateByName" label="操作人" width="120" />
+        <el-table-column prop="operateTime" label="操作时间" width="180" />
+        <el-table-column prop="description" label="描述" min-width="150" show-overflow-tooltip />
+      </el-table>
+      <template #footer>
+        <el-button @click="showHistoryDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
     
     <!-- 新建血缘关系对话框 -->
     <el-dialog v-model="showDialog" title="新建血缘关系" width="600px">
@@ -139,15 +178,21 @@ import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { GraphChart } from 'echarts/charts'
 import { TitleComponent, TooltipComponent, LegendComponent } from 'echarts/components'
-import { getAllLineages, createLineage, deleteLineage, searchLineage, getAllTables } from '@/api'
+import { getAllLineages, createLineage, deleteLineage, searchLineage, getAllTables, getLineageHistory, getAllHistory } from '@/api'
 
 use([CanvasRenderer, GraphChart, TitleComponent, TooltipComponent, LegendComponent])
 
 const loading = ref(false)
 const searching = ref(false)
 const showDialog = ref(false)
+const showHistoryDialog = ref(false)
+const historyLoading = ref(false)
 const searchText = ref('')
 const chartRef = ref()
+const historyList = ref([])
+const filterOperationType = ref('')
+const filterTableKeyword = ref('')
+const historyDialogTitle = ref('血缘变更历史')
 
 const graphData = ref({
   nodes: [],
@@ -233,6 +278,21 @@ const getTableName = (tableId) => {
   return tableNameMap.value[tableId] || `表${tableId}`
 }
 
+const filteredHistoryList = computed(() => {
+  let result = historyList.value
+  if (filterOperationType.value) {
+    result = result.filter(item => item.operationType === filterOperationType.value)
+  }
+  if (filterTableKeyword.value) {
+    const keyword = filterTableKeyword.value.toLowerCase()
+    result = result.filter(item => 
+      item.sourceTableName.toLowerCase().includes(keyword) ||
+      item.targetTableName.toLowerCase().includes(keyword)
+    )
+  }
+  return result
+})
+
 const loadLineages = async () => {
   loading.value = true
   try {
@@ -297,6 +357,36 @@ const handleDelete = (id) => {
     ElMessage.success('删除成功')
     loadLineages()
   })
+}
+
+const handleViewHistory = async (row) => {
+  historyDialogTitle.value = `血缘关系 #${row.id} 变更历史`
+  filterOperationType.value = ''
+  filterTableKeyword.value = ''
+  showHistoryDialog.value = true
+  historyLoading.value = true
+  try {
+    historyList.value = await getLineageHistory(row.id)
+  } catch (error) {
+    console.error('加载历史记录失败:', error)
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+const handleViewAllHistory = async () => {
+  historyDialogTitle.value = '全部变更历史'
+  filterOperationType.value = ''
+  filterTableKeyword.value = ''
+  showHistoryDialog.value = true
+  historyLoading.value = true
+  try {
+    historyList.value = await getAllHistory()
+  } catch (error) {
+    console.error('加载历史记录失败:', error)
+  } finally {
+    historyLoading.value = false
+  }
 }
 
 onMounted(() => {
@@ -379,6 +469,11 @@ onMounted(() => {
 .card-header {
   display: flex;
   justify-content: space-between;
+  align-items: center;
+}
+
+.history-filter {
+  display: flex;
   align-items: center;
 }
 </style>
