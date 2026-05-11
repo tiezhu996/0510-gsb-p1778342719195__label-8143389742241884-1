@@ -1,5 +1,6 @@
 package com.lineage.controller;
 
+import com.lineage.dto.LineageChangeLogDTO;
 import com.lineage.dto.LineageGraphDTO;
 import com.lineage.dto.Result;
 import com.lineage.entity.DataLineage;
@@ -12,9 +13,6 @@ import org.springframework.web.bind.annotation.*;
 import javax.servlet.http.HttpServletRequest;
 import java.util.List;
 
-/**
- * 血缘关系控制器
- */
 @Api(tags = "血缘管理")
 @RestController
 @RequestMapping("/api/lineage")
@@ -41,8 +39,10 @@ public class LineageController {
 
     @ApiOperation("删除血缘关系")
     @DeleteMapping("/{id}")
-    public Result<Void> deleteLineage(@PathVariable Long id) {
-        lineageService.deleteLineage(id);
+    public Result<Void> deleteLineage(@PathVariable Long id,
+            HttpServletRequest request) {
+        Long userId = (Long) request.getAttribute("userId");
+        lineageService.deleteLineage(id, userId);
         return Result.success();
     }
 
@@ -58,5 +58,19 @@ public class LineageController {
     public Result<LineageGraphDTO> searchLineage(@RequestParam String tableName) {
         LineageGraphDTO graph = lineageService.searchLineage(tableName);
         return Result.success(graph);
+    }
+
+    @ApiOperation("获取某条血缘关系的变更历史")
+    @GetMapping("/{lineageId}/change-logs")
+    public Result<List<LineageChangeLogDTO>> getChangeLogsByLineageId(@PathVariable Long lineageId) {
+        List<LineageChangeLogDTO> logs = lineageService.getChangeLogsByLineageId(lineageId);
+        return Result.success(logs);
+    }
+
+    @ApiOperation("获取所有变更历史")
+    @GetMapping("/change-logs")
+    public Result<List<LineageChangeLogDTO>> getAllChangeLogs() {
+        List<LineageChangeLogDTO> logs = lineageService.getAllChangeLogs();
+        return Result.success(logs);
     }
 }
