@@ -229,3 +229,17 @@ export function searchLineage(tableName) {
         params: { tableName }
     })
 }
+
+export function getLineageChangeLogs(lineageId) {
+    return request({
+        url: `/lineage/${lineageId}/change-logs`,
+        method: 'get'
+    })
+}
+
+export function getAllChangeLogs() {
+    return request({
+        url: '/lineage/change-logs',
+        method: 'get'
+    })
+}

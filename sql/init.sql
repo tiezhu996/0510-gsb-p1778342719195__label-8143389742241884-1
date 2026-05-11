@@ -53,9 +53,34 @@ INSERT INTO data_lineage (source_table_id, target_table_id, source_column_id, ta
 (7, 8, NULL, NULL, 'TABLE', '清洗转换', 'ODS用户表到DWD用户表', NOW(), 1),
 (3, 6, NULL, NULL, 'TABLE', 'JOIN关联', '商品表关联到订单事实表', NOW(), 1);
 
+-- 创建变更历史记录表
+CREATE TABLE IF NOT EXISTS lineage_change_log (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    lineage_id BIGINT NOT NULL,
+    operation_type VARCHAR(20) NOT NULL COMMENT '操作类型: CREATE, DELETE',
+    source_table_id BIGINT NOT NULL,
+    target_table_id BIGINT NOT NULL,
+    lineage_type VARCHAR(50),
+    transform_rule VARCHAR(1000),
+    description VARCHAR(500),
+    operator_id BIGINT NOT NULL,
+    operation_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_lineage_id (lineage_id),
+    INDEX idx_operation_time (operation_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='血缘变更历史记录';
+
+-- 插入示例变更历史
+INSERT INTO lineage_change_log (lineage_id, operation_type, source_table_id, target_table_id, lineage_type, transform_rule, description, operator_id, operation_time) VALUES
+(1, 'CREATE', 1, 5, 'TABLE', 'ETL抽取转换', '生产用户表到数仓用户维度表', 1, NOW()),
+(2, 'CREATE', 2, 6, 'TABLE', 'ETL抽取转换', '生产订单表到数仓订单事实表', 1, NOW()),
+(3, 'CREATE', 1, 7, 'TABLE', '直接同步', '生产用户表到ODS用户表', 1, NOW()),
+(4, 'CREATE', 7, 8, 'TABLE', '清洗转换', 'ODS用户表到DWD用户表', 2, NOW()),
+(5, 'CREATE', 3, 6, 'TABLE', 'JOIN关联', '商品表关联到订单事实表', 1, NOW());
+
 -- 查询验证
 SELECT '数据初始化完成' AS status;
 SELECT COUNT(*) AS user_count FROM sys_user;
 SELECT COUNT(*) AS datasource_count FROM data_source;
 SELECT COUNT(*) AS table_count FROM data_table;
 SELECT COUNT(*) AS lineage_count FROM data_lineage;
+SELECT COUNT(*) AS changelog_count FROM lineage_change_log;
